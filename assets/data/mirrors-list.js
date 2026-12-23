@@ -41,7 +41,6 @@ export const ubuntuMirrorList = [
   { country: "DE", name: "de.archive.ubuntu.com"                 , url: "http://de.archive.ubuntu.com/ubuntu" },
   { country: "FR", name: "fr.archive.ubuntu.com"                 , url: "http://fr.archive.ubuntu.com/ubuntu" },
   { country: "IT", name: "it.archive.ubuntu.com"                 , url: "http://it.archive.ubuntu.com/ubuntu" },
-  { country: "JP", name: "jp.archive.ubuntu.com"                 , url: "http://jp.archive.ubuntu.com/ubuntu" },
   { country: "NL", name: "nl.archive.ubuntu.com"                 , url: "http://nl.archive.ubuntu.com/ubuntu" },
   { country: "SE", name: "se.archive.ubuntu.com"                 , url: "http://se.archive.ubuntu.com/ubuntu" },
 ];

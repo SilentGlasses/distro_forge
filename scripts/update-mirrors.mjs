@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Health-checks the mirror lists in assets/data/mirrors-list.js.
-// Any mirror that doesn't respond 2xx/3xx to a HEAD request within
+// Any mirror that doesn't serve a 2xx dists/<suite>/Release file within
 // the timeout is dropped from the list. The script overwrites the JS
 // file with the pruned data; a GitHub Actions workflow opens a PR
 // with the diff when anything changed.
@@ -20,53 +20,42 @@ const TIMEOUT_MS = 8000;
 const MAX_RETRIES = 2;
 const INITIAL_RETRY_DELAY_MS = 1000;
 
-// Exponential backoff retry helper for transient network failures
-async function withRetry(fn, context = "", maxRetries = MAX_RETRIES) {
-  let lastError;
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    try {
-      return await fn();
-    } catch (err) {
-      lastError = err;
-      if (attempt < maxRetries) {
-        const delay = INITIAL_RETRY_DELAY_MS * Math.pow(2, attempt);
-        await new Promise(resolve => setTimeout(resolve, delay));
-      }
-    }
-  }
-  throw lastError;
-}
+// Suite whose Release file is probed on each mirror. Directory indexes (/ and
+// /dists/) are often 403 on healthy mirrors (e.g. ca/gb/us/jp.archive.ubuntu.com),
+// so they are not a usable liveness signal; the Release file is what apt needs.
+const DEBIAN_SUITE = "stable";
+const UBUNTU_SUITE = "noble";
 
-async function alive(url) {
+// Returns true if the mirror serves <url>/dists/<suite>/Release with 2xx.
+// Retries with exponential backoff on transient network errors only; HTTP
+// errors are treated as permanent.
+async function alive(url, suite, attempt = 0) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-    // Many apt mirrors respond to HEAD on /, but some prefer GET; try HEAD first,
-    // then fall back to GET of a lightweight file.
-    let res = await fetch(url, { method: "HEAD", redirect: "follow", signal: controller.signal })
-      .catch(() => null);
-    if (!res || !res.ok) {
-      res = await fetch(url + "/dists/", { method: "GET", redirect: "follow", signal: controller.signal })
-        .catch(() => null);
-    }
-    clearTimeout(timer);
-    return !!(res && (res.ok || (res.status >= 200 && res.status < 400)));
+    const res = await fetch(`${url}/dists/${suite}/Release`, {
+      method: "GET",
+      redirect: "follow",
+      signal: controller.signal,
+    });
+    await res.body?.cancel();
+    return res.ok;
   } catch (err) {
-    // Retry on transient network errors (timeout, ECONNREFUSED, etc)
-    // but not on 4xx/5xx HTTP errors (those are permanent)
-    const isTransient = err.name === "AbortError" || 
-                       err.code === "ECONNREFUSED" || 
-                       err.code === "ECONNRESET" ||
-                       err.code === "ETIMEDOUT";
-    if (isTransient) {
-      return withRetry(() => alive(url), url, 1);
+    const code = err.cause?.code ?? err.code;
+    const isTransient = err.name === "AbortError" ||
+      code === "ECONNREFUSED" || code === "ECONNRESET" || code === "ETIMEDOUT";
+    if (isTransient && attempt < MAX_RETRIES) {
+      await new Promise((resolve) => setTimeout(resolve, INITIAL_RETRY_DELAY_MS * 2 ** attempt));
+      return alive(url, suite, attempt + 1);
     }
     return false;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-async function prune(list, label) {
-  const results = await Promise.all(list.map((m) => alive(m.url).then((ok) => ({ ...m, ok }))));
+async function prune(list, label, suite) {
+  const results = await Promise.all(list.map((m) => alive(m.url, suite).then((ok) => ({ ...m, ok }))));
   const kept = results.filter((m) => m.ok).map(({ ok, ...rest }) => rest);
   const dropped = results.filter((m) => !m.ok).map(({ ok, ...rest }) => rest);
   if (dropped.length) {
@@ -134,8 +123,8 @@ export function groupByCountry(list) {
 async function main() {
   console.log(`Checking ${debianMirrorList.length} Debian + ${ubuntuMirrorList.length} Ubuntu mirrors\u2026`);
   const [debian, ubuntu] = await Promise.all([
-    prune(debianMirrorList, "debian"),
-    prune(ubuntuMirrorList, "ubuntu"),
+    prune(debianMirrorList, "debian", DEBIAN_SUITE),
+    prune(ubuntuMirrorList, "ubuntu", UBUNTU_SUITE),
   ]);
 
   // Refuse to write if everything got pruned \u2014 something systemic is wrong.

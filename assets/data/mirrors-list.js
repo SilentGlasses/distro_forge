@@ -38,15 +38,12 @@ export const debianMirrorList = [
 export const ubuntuMirrorList = [
   { country: "AU", name: "au.archive.ubuntu.com"                 , url: "http://au.archive.ubuntu.com/ubuntu" },
   { country: "BR", name: "br.archive.ubuntu.com"                 , url: "http://br.archive.ubuntu.com/ubuntu" },
-  { country: "CA", name: "ca.archive.ubuntu.com"                 , url: "http://ca.archive.ubuntu.com/ubuntu" },
   { country: "DE", name: "de.archive.ubuntu.com"                 , url: "http://de.archive.ubuntu.com/ubuntu" },
   { country: "FR", name: "fr.archive.ubuntu.com"                 , url: "http://fr.archive.ubuntu.com/ubuntu" },
-  { country: "GB", name: "gb.archive.ubuntu.com"                 , url: "http://gb.archive.ubuntu.com/ubuntu" },
   { country: "IT", name: "it.archive.ubuntu.com"                 , url: "http://it.archive.ubuntu.com/ubuntu" },
   { country: "JP", name: "jp.archive.ubuntu.com"                 , url: "http://jp.archive.ubuntu.com/ubuntu" },
   { country: "NL", name: "nl.archive.ubuntu.com"                 , url: "http://nl.archive.ubuntu.com/ubuntu" },
   { country: "SE", name: "se.archive.ubuntu.com"                 , url: "http://se.archive.ubuntu.com/ubuntu" },
-  { country: "US", name: "us.archive.ubuntu.com"                 , url: "http://us.archive.ubuntu.com/ubuntu" },
 ];
 
 // Grouped by country for <optgroup> rendering.
